@@ -1,4 +1,4 @@
-# CLAUDE.md
+# csvv
 
 ## Project state
 
@@ -12,7 +12,7 @@
 
 ## What goes in the repo
 
-The repo is public on GitHub (`planet36/csvv`), so it holds only the tool, its tests, `README.md`, `LICENSE`, the `Makefile`, `.gitignore`, and the two files that guide work on it, `CLAUDE.md` and `COMMENT-STYLE.md`.  Code comments and docstrings never refer to `CLAUDE.md`, because the script is installed without it.  Where a rule from here matters to the code, the comment states it in full.
+The repo is public on GitHub (`planet36/csvv`), so it holds only the tool, its tests, `README.md`, `LICENSE`, the `Makefile`, `.gitignore`, and the two files that guide work on it, which are `COMMENT-STYLE.md` and this one.  Code comments and docstrings never refer to this file, because the script is installed without it.  Where a rule from here matters to the code, the comment states it in full.
 
 ## Commands
 
