@@ -108,4 +108,4 @@ These ideas were considered and dropped, so do not propose them again:
 
 ## Prose style
 
-Before writing any prose, including code comments and chat replies, read @COMMENT-STYLE.md and follow its rules.
+Before writing any prose, including code comments, commit messages, and chat replies, read @COMMENT-STYLE.md and follow its rules.
