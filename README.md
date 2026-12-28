@@ -83,10 +83,12 @@ CHAR is one character, or `\t` for a tab.  It may not be `"` or a line break.  A
 A column is named by its position, by a slice, or with `-H` by its name in the header.
 
 - **Positions start at 1**, as in `cut` and `awk`, and negative ones count from the end, so `-1` is the last column.
-- **A slice is `START:STOP:STEP`**, as in Python, except that STOP is included, as in `cut -f2-4`.  So `2:4` is columns 2, 3, and 4, `4:` runs from column 4 to the end, and `::-1` is every column in reverse.
-- **With `-H`, an exact column name wins over a position.**  A `#` prefix forces a position, so `#3` always means the third column, even when the header has a column named `3`.
+- **A slice is `START:STOP:STEP`**, as in Python, except that STOP is included, as in `cut -f2-4`.  So `2:4` is columns 2, 3, and 4, `4:` runs from column 4 to the end, and `::-1` is every column in reverse.  A slice that runs past the last column stops there.
+- **A name matches exactly**, case and whitespace included.
+- **With `-H`, an exact column name wins over a position.**  A `#` prefix forces a position, so `#3` always means the third column, even when the header has a column named `3`.  `--debug` warns when a bare number matches a name.
 - **A position out of range is ignored in `--select`**, but it is an error when `--select` chooses no column at all.  In `-e` and `--sort`, a column out of range is an error.
 - **A name that occurs twice in the header is an error**, never a silent pick.  Name such a column by position.
+- **Some names clash with the syntax**, and those columns also need a position.  They are a name that holds a comma in `--select`, a name that holds an operator in `-e`, and a name that ends like `:n` in `--sort`.
 - **0 is never a position**, so `0`, or a slice with an endpoint or step of 0, is an error.
 
 Join a value that starts with `-` to its option with `=`, as in `--select=-2:`, and likewise for `-e`, `--sort`, and `--select-regex`.  Otherwise argparse may read it as an option.
@@ -105,17 +107,25 @@ xxhsum -H128 big.iso,0.061,0.060
 
 The whole value is one regex, so it may hold a comma.  A column picked by both options is output twice, as `--select 1,1` outputs column 1 twice.
 
+### Numbers
+
+The filter and the sort share one rule for what counts as a number, which is ASCII text that Python's `int()` or `float()` accepts, except NaN.
+
+- **Several spellings count.**  `99`, `007`, `-1.5`, `1e5`, `1_000`, and `inf` are all numbers.  Whitespace around a number is ignored.
+- **Others are text.**  `1,234`, `0x1F`, `nan`, and an empty cell are not numbers.
+- **Integers compare exactly**, up to 4300 digits.  A longer one counts as infinite.
+
 ### Filtering
 
-`-e` takes `COL OP VALUE`, where COL is a column or a slice of columns, and OP is one of `==`, `!=`, `<`, `<=`, `>`, `>=`, `~`, or `!~`.  A row must match every `-e`.
+`-e` takes `COL OP VALUE`, where COL is a column or a slice of columns, and OP is one of `==`, `!=`, `<`, `<=`, `>`, `>=`, `~`, or `!~`.  A row must match every `-e`.  For "or" within one column, use a regex alternation, as in `name~^(a|b)$`.
 
 - **`~` and `!~`** test whether the regex VALUE is found anywhere in the cell.  Start the regex with `(?i)` to ignore case, as in `name~(?i)^b`.
-- **The other operators compare numbers when VALUE is a number**, and text otherwise.  So `err==99` matches `99`, `99.0`, and `099`.  For an exact text match, use a regex, as in `id~^007$`.
+- **The other operators compare numbers when VALUE is a number** (see [Numbers](#numbers)), and text otherwise.  So `err==99` matches `99`, `99.0`, and `099`.  For an exact text match, use a regex, as in `id~^007$`.
 - **In a numeric test, a cell that is not a number** is never equal, less, or greater, so it passes only `!=`.
 - **With a slice, a row passes when any of its columns does.**  So `-e '::~error'` keeps the rows with `error` in any column.  Unlike `grep`, it respects CSV quoting and never tests the header.  For "all of the columns", give one `-e` per column.
 - **`!=` and `!~` pass a row only when none of its columns has `==` or `~`**, so they stay the exact opposites of `==` and `~`.  `-e '::!~error'` keeps the rows with no `error` anywhere, like `grep -v`.
 
-The expression is parsed by a small fixed grammar, never evaluated as code.
+The expression is parsed by a small fixed grammar, never evaluated as code.  It is split at the first operator from the left, and whitespace around COL and VALUE is dropped.
 
 ```
 $ csvv -H -e 'command~^(md5|sha)' --select 1,3 bench.csv
@@ -172,7 +182,7 @@ csvv: rows read: 5, kept by the filter: 4, written: 4 (not counting the header)
 - **Values are never rewritten.**  csvv converts a value only to compare it, so `007`, `1e5`, and `0.037180646437500006` come out byte for byte.  Quoting can change, though.  A needlessly quoted field is written without quotes.
 - **With `-H`, the header is written first**, even when no row passes the filter.  Pipe the output to `tail -n +2` to drop it, unless a quoted header field spans lines.
 - **Malformed quoting is an error**, as in `"quoted" word`, rather than being silently repaired.  Error messages name the file, the record, and the line where that record starts.
-- **Every record must be as long as the first.**  `--ragged pad` fills out a short record with empty fields, and `--ragged truncate` cuts a long one, but each still rejects the other kind.  Blank lines are skipped.
+- **Every record must be as long as the first.**  `--ragged pad` fills out a short record with empty fields, and `--ragged truncate` cuts a long one, but each still rejects the other kind.  Blank lines are skipped, and a row of one empty field is written as `""` so that it does not become one.
 - **Input is UTF-8**, and a byte-order mark is dropped.  Bytes that are not valid UTF-8 pass through unchanged.  Output lines end with `\n`.
 - **The exit status** is 0 on success, 1 on a data or file error, 2 on a usage error, and 130 on Ctrl-C.  A filter that keeps no rows still exits 0, unlike `grep`.
 
